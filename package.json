@@ -1,0 +1,15 @@
+{
+  "name": "mastra-bug-repro-opus5",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node repro.mjs"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.111",
+    "@mastra/core": "^1.60.0",
+    "ai": "^6.0.220",
+    "zod": "^4.0.0"
+  }
+}
