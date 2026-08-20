@@ -12,8 +12,11 @@ running in the common cases.
 
 ## Run it
 
-No API key needed — `fetch` is stubbed and applies the same rule as `api.anthropic.com`:
-reject when the conversation ends on an assistant message, answer normally otherwise.
+No API key needed — `fetch` is stubbed: it rejects when the conversation ends on an assistant
+message and answers normally otherwise, which makes the guard's presence or absence observable
+without a network call. (The stub applies that rule unconditionally; on the real API we have only
+observed the rejection while programmatic tool calling was active — see *Why it matters in
+production*. What this reproduction demonstrates is which configurations get the guard at all.)
 
 ```bash
 npm install
@@ -82,10 +85,16 @@ when the runner does execute (row 4). Every new Anthropic release silently re-op
 
 ## Why it matters in production
 
-The failing call is `isRetryable: false`, so it takes the whole run down. Our autonomous
-structured runs (tool loop, then a provider-native structured-output step whose conversation ends
-on the agent's own final assistant message) failed on every single execution after the agent moved
-from Claude 4.6 to `claude-opus-5` — one failure per scheduled run, indefinitely.
+Over the last 7 days, 7 of our 315 structured agent runs (~2%) died on this 400. Every failure we
+traced had an active code-execution container: the model had made a programmatic tool call, and
+Anthropic rejects assistant prefill while programmatic tool calling is in play. The failing call is
+`isRetryable: false`, so each occurrence takes the whole run down; a scheduled reprise usually
+carries the work forward on a later attempt, so the cost is a lost run and a delay rather than a
+permanent block.
+
+The framework-level problem is the one this reproduction isolates: on `claude-opus-5` the guard
+that exists to prevent that request shape is never wired in, so nothing stops the request from
+being formed in the first place.
 
 `PrefillErrorHandler` recovers from this reactively, but it is opt-in: it must be wired into
 `errorProcessors` **and** `maxProcessorRetries` must be set, otherwise `maxErrorProcessorRetries`
